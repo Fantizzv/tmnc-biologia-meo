@@ -1,1 +1,0 @@
-# tmnc-biologia-meo
