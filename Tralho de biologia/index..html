@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoGame: Protocooperação em JavaScript</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+            color: white;
+            flex-direction: column;
+        }
+        canvas {
+            border: 4px solid #fff;
+            box-shadow: 0px 0px 20px rgba(0,0,0,0.8);
+            background-color: #87CEEB;
+        }
+        .instrucoes {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #ccc;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="telaJogo" width="800" height="600"></canvas>
+    <div class="instrucoes">Use as setas <b>ESQUERDA</b> e <b>DIREITA</b> para mover o pássaro. Colete 20 parasitas para vencer! Pressione <b>ESPAÇO</b> para reiniciar.</div>
+
+    <script>
+        const canvas = document.getElementById("telaJogo");
+        const ctx = canvas.getContext("2d");
+
+        // Variáveis do Jogador (Pássaro)
+        let passaro = {
+            x: 400,
+            y: 420,
+            raio: 15,
+            velocidade: 7
+        };
+
+        // Controles do Teclado
+        let teclas = {
+            esquerda: false,
+            direita: false
+        };
+
+        // Estado do Jogo
+        let pontos = 0;
+        let estresseCrocodilo = 0;
+        let gameOver = false;
+        let vitoria = false;
+        let parasitas = [];
+        let contadorSpawn = 0;
+        const META_PARASITAS = 20;
+
+        // Ouvintes de Teclado
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "ArrowLeft") teclas.esquerda = true;
+            if (e.code === "ArrowRight") teclas.direita = true;
+            if ((gameOver || vitoria) && e.code === "Space") reiniciarJogo();
+        });
+
+        window.addEventListener("keyup", (e) => {
+            if (e.code === "ArrowLeft") teclas.esquerda = false;
+            if (e.code === "ArrowRight") teclas.direita = false;
+        });
+
+        function reiniciarJogo() {
+            pontos = 0;
+            estresseCrocodilo = 0;
+            passaro.x = 400;
+            parasitas = [];
+            gameOver = false;
+            vitoria = false;
+        }
+
+        // Atualização da lógica do jogo
+        function atualizar() {
+            if (gameOver || vitoria) return;
+
+            // Movimentação do Pássaro
+            if (teclas.esquerda && passaro.x > 160) {
+                passaro.x -= passaro.velocidade;
+            }
+            if (teclas.direita && passaro.x < canvas.width - 180) {
+                passaro.x += passaro.velocidade;
+            }
+
+            // Geração de Parasitas (Simbiose)
+            contadorSpawn++;
+            if (contadorSpawn > 45) {
+                parasitas.push({
+                    x: Math.random() * 400 + 200,
+                    y: 350,
+                    raio: 8
+                });
+                contadorSpawn = 0;
+            }
+
+            // Atualizar Parasitas e Colisões
+            for (let i = parasitas.length - 1; i >= 0; i--) {
+                let p = parasitas[i];
+                
+                // Distância entre o pássaro e o parasita (Colisão)
+                let distX = passaro.x - p.x;
+                let distY = passaro.y - p.y;
+                let distancia = Math.sqrt(distX * distX + distY * distY);
+
+                if (distancia < passaro.raio + p.raio + 5) {
+                    parasitas.splice(i, 1);
+                    pontos++;
+                    estresseCrocodilo = Math.max(0, estresseCrocodilo - 6);
+
+                    // Condição de Vitória (Atingiu 20 parasitas)
+                    if (pontos >= META_PARASITAS) {
+                        vitoria = true;
+                    }
+                } else {
+                    p.y += 1.2; // O parasita se move levemente
+                    // Se cair sem ser limpo, aumenta o estresse do crocodilo
+                    if (p.y > 450) {
+                        parasitas.splice(i, 1);
+                        estresseCrocodilo += 10;
+                    }
+                }
+            }
+
+            // Aumento natural do estresse do crocodilo com o tempo
+            estresseCrocodilo += 0.07;
+
+            if (estresseCrocodilo >= 100) {
+                gameOver = true;
+            }
+        }
+
+        // Renderização dos elementos gráficos
+        function desenhar() {
+            // Limpar Tela (Céu)
+            ctx.fillStyle = "#87CEEB";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Chão / Terra
+            ctx.fillStyle = "#228B22";
+            ctx.fillRect(0, canvas.height - 120, canvas.width, 120);
+
+            // Crocodilo (Parceiro da Protocooperação)
+            ctx.fillStyle = "#2E8B57";
+            ctx.beginPath();
+            ctx.roundRect(150, canvas.height - 200, 500, 100, [20]);
+            ctx.fill();
+
+            // Boca aberta do crocodilo
+            ctx.fillStyle = "#87CEEB";
+            ctx.fillRect(140, canvas.height - 170, 90, 40);
+
+            // Dentes do crocodilo
+            ctx.fillStyle = "#FFFFFF";
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(160 + (i * 15), canvas.height - 170);
+                ctx.lineTo(165 + (i * 15), canvas.height - 160);
+                ctx.lineTo(170 + (i * 15), canvas.height - 170);
+                ctx.fill();
+            }
+
+            // Pássaro (Jogador)
+            ctx.fillStyle = "#FFD700";
+            ctx.beginPath();
+            ctx.arc(passaro.x, passaro.y, passaro.raio, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bico do pássaro
+            ctx.fillStyle = "#DC143C";
+            ctx.beginPath();
+            ctx.moveTo(passaro.x + 15, passaro.y);
+            ctx.lineTo(passaro.x + 25, passaro.y - 5);
+            ctx.lineTo(passaro.x + 15, passaro.y - 10);
+            ctx.fill();
+
+            // Desenhar Parasitas
+            ctx.fillStyle = "#DC143C";
+            for (let p of parasitas) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.raio, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Interface / Placar
+            ctx.fillStyle = "#000000";
+            ctx.font = "bold 16px Arial";
+            ctx.fillText(`Parasitas Removidos: ${pontos} / ${META_PARASITAS}`, 20, 30);
+
+            // Barra de Estresse do Crocodilo
+            ctx.fillText("Estresse do Crocodilo:", 20, 60);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(210, 45, 200, 20);
+
+            let larguraBarra = Math.max(0, Math.min(200, (estresseCrocodilo / 100) * 200));
+            ctx.fillStyle = estresseCrocodilo > 70 ? "#DC143C" : "#FFA500";
+            ctx.fillRect(210, 45, larguraBarra, 20);
+
+            // Conceito Ecológico (Rodapé)
+            ctx.font = "12px Arial";
+            ctx.fillStyle = "#000000";
+            ctx.fillText("Protocooperação: O pássaro ganha alimento e o crocodilo fica limpo (Ambos se beneficiam).", 20, canvas.height - 20);
+
+            // Tela de Game Over
+            if (gameOver) {
+                ctx.fillStyle = "rgba(180, 0, 0, 0.85)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "#FFFFFF";
+                ctx.font = "bold 28px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("FIM DA RELAÇÃO ECOLÓGICA!", canvas.width / 2, 200);
+
+                ctx.font = "16px Arial";
+                ctx.fillText("O crocodilo acumulou muitos parasitas e foi embora irritado.", canvas.width / 2, 250);
+
+                ctx.fillStyle = "#FFD700";
+                ctx.fillText("Pressione [ESPAÇO] para tentar novamente.", canvas.width / 2, 310);
+                ctx.textAlign = "left";
+            }
+
+            // Tela de Vitória
+            if (vitoria) {
+                ctx.fillStyle = "rgba(34, 139, 34, 0.9)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "#FFFFFF";
+                ctx.font = "bold 28px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("PARABÉNS! SUCESSO NA PROTOCOOPERAÇÃO!", canvas.width / 2, 180);
+
+                ctx.font = "20px Arial";
+                ctx.fillStyle = "#FFD700";
+                ctx.fillText("O crocodilo está limpo agora!", canvas.width / 2, 230);
+
+                ctx.font = "16px Arial";
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillText("O pássaro se alimentou bem e o crocodilo recuperou o bem-estar.", canvas.width / 2, 280);
+
+                ctx.fillText("Pressione [ESPAÇO] para jogar novamente.", canvas.width / 2, 340);
+                ctx.textAlign = "left";
+            }
+        }
+
+        // Loop principal do jogo
+        function loop() {
+            atualizar();
+            desenhar();
+            requestAnimationFrame(loop);
+        }
+
+        // Iniciar o jogo
+        loop();
+    </script>
+</body>
+</html>
